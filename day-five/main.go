@@ -12,7 +12,8 @@ import (
 //go:embed input.txt
 var input string
 
-var dg = regexp.MustCompile(`\d+`)
+// Button parsing regexes
+var digit = regexp.MustCompile(`\d+`)
 var appendMatch = regexp.MustCompile(`\[\d+\]`)
 var multMatch = regexp.MustCompile(`\[\*\d+\]`)
 var divMatch = regexp.MustCompile(`\[\/\d+\]`)
@@ -20,50 +21,59 @@ var replMatch = regexp.MustCompile(`\[\d+\-\>\d+\]`)
 var octMatch = regexp.MustCompile(`\[oct\]`)
 var bkspMatch = regexp.MustCompile(`\[bksp\]`)
 
-func append(ch, val int) int {
-	return val*10 + ch
+// Append a digit to the end of the value
+func appendDigit(num, val int) int {
+	return val*10 + num
 }
 
-func mult(ch, val int) int {
-	return val * ch
+// Multiply the value by a number
+func multiply(num, val int) int {
+	return val * num
 }
 
-func div(ch, val int) int {
-	return val / ch
+// Divide the value by a number
+func divide(num, val int) int {
+	return val / num
 }
 
+// Find and replace a digit within the value
 func replace(from, to, val int) int {
+	// Convert to string, replace all, convert to int
 	str := strconv.Itoa(val)
 	str = strings.ReplaceAll(str, strconv.Itoa(from), strconv.Itoa(to))
-	ok, _ := strconv.Atoi(str)
-	return ok
+	num, _ := strconv.Atoi(str)
+	return num
 }
 
+// Convert the value to its octal representation
 func oct(val int) int {
 	oct := strconv.FormatInt(int64(val), 8)
-	ok, _ := strconv.Atoi(oct)
-	return ok
+	num, _ := strconv.Atoi(oct)
+	return num
 }
 
+// Delete the rightmost digit from the value
 func bksp(val int) int {
 	return val / 10
 }
 
+// Parse the button's action and run it on the value
 func runButton(val int, btn string) int {
+	// Store the original value of the button in case of a rollback
 	ogVal := val
 
 	switch {
 	case appendMatch.MatchString(btn):
-		ch, _ := strconv.Atoi(dg.FindString(btn))
-		val = append(ch, val)
+		num, _ := strconv.Atoi(digit.FindString(btn))
+		val = appendDigit(num, val)
 	case multMatch.MatchString(btn):
-		ch, _ := strconv.Atoi(dg.FindString(btn))
-		val = mult(ch, val)
+		num, _ := strconv.Atoi(digit.FindString(btn))
+		val = multiply(num, val)
 	case divMatch.MatchString(btn):
-		ch, _ := strconv.Atoi(dg.FindString(btn))
-		val = div(ch, val)
+		num, _ := strconv.Atoi(digit.FindString(btn))
+		val = divide(num, val)
 	case replMatch.MatchString(btn):
-		matches := dg.FindAllString(btn, -1)
+		matches := digit.FindAllString(btn, -1)
 		from, _ := strconv.Atoi(matches[0])
 		to, _ := strconv.Atoi(matches[1])
 		val = replace(from, to, val)
@@ -73,6 +83,7 @@ func runButton(val int, btn string) int {
 		val = bksp(val)
 	}
 
+	// Cap at 4 digits
 	if val > 9999 {
 		return ogVal
 	} else {
@@ -80,6 +91,7 @@ func runButton(val int, btn string) int {
 	}
 }
 
+// Recurse over all buttons for a specific value
 func tryAllBtns(val int, vals map[int]struct{}, buttons []string) map[int]struct{} {
 	for i := range buttons {
 		new := runButton(val, buttons[i])
@@ -89,6 +101,8 @@ func tryAllBtns(val int, vals map[int]struct{}, buttons []string) map[int]struct
 	return vals
 }
 
+// Recurse over all values in the map
+// Kind of a BFS; it's closer to iteration in practice
 func tryAllVals(vals map[int]struct{}, buttons []string) map[int]struct{} {
 	newVals := maps.Clone(vals)
 
